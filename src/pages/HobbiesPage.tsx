@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, Keyboard, Plus, RotateCcw } from "lucide-react";
+import { BookOpen, CheckCircle2, Keyboard, Link2, Plus, RotateCcw } from "lucide-react";
 import { useCadenceStore } from "@/lib/store";
 import { cn, todayKey } from "@/lib/utils";
+import { ConnectBooksDialog } from "@/components/ConnectBooksDialog";
 import {
   Badge,
   Button,
@@ -28,6 +29,8 @@ export function HobbiesPage() {
   const today = todayKey();
 
   const [tab, setTab] = useState<"reading" | "typing">("reading");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const booksConnected = Boolean(state.connections.books.token);
 
   // Reading dialogs
   const [openAddBook, setOpenAddBook] = useState(false);
@@ -266,11 +269,14 @@ export function HobbiesPage() {
             <Card className="flex flex-col justify-between">
               <p className="text-xs font-medium text-ink-soft dark:text-white/50">Quick Actions</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setOpenLogRead(true)}>
+                <Button size="sm" onClick={() => setOpenLogRead(true)} disabled={state.books.length === 0}>
                   Log reading
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setOpenAddBook(true)}>
                   <Plus className="h-3.5 w-3.5" /> Add book
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setConnectOpen(true)}>
+                  <Link2 className="h-3.5 w-3.5" /> {booksConnected ? "Sync books.gokgok.in" : "Connect books.gokgok.in"}
                 </Button>
               </div>
             </Card>
@@ -279,55 +285,82 @@ export function HobbiesPage() {
           <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
             <Card>
               <h2 className="text-base font-semibold">Your Bookshelf</h2>
-              <div className="mt-4 space-y-3">
-                {state.books.map((b) => {
-                  const pct = Math.round((b.currentPage / b.totalPages) * 100);
-                  return (
-                    <div
-                      key={b.id}
-                      className="rounded-xl border border-line bg-paper/50 p-4 dark:border-night-line dark:bg-night/40"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-serif text-[17px] font-medium leading-snug">{b.title}</p>
-                          <p className="text-xs text-ink-soft dark:text-white/55">{b.author}</p>
+              {state.books.length === 0 ? (
+                <div className="mt-4 rounded-xl border border-dashed border-line px-4 py-8 text-center dark:border-night-line">
+                  <p className="text-sm font-medium">No books yet</p>
+                  <p className="mt-1 text-xs text-ink-soft dark:text-white/55">
+                    Connect your books.gokgok.in account to sync your real library, or add a book manually.
+                  </p>
+                  <div className="mt-4 flex justify-center gap-2">
+                    <Button size="sm" onClick={() => setConnectOpen(true)}>
+                      <Link2 className="h-3.5 w-3.5" /> Connect books.gokgok.in
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setOpenAddBook(true)}>
+                      Add book
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {state.books.map((b) => {
+                    const pct =
+                      b.progressPercent !== undefined
+                        ? b.progressPercent
+                        : Math.round((b.currentPage / Math.max(1, b.totalPages)) * 100);
+                    return (
+                      <div
+                        key={b.id}
+                        className="rounded-xl border border-line bg-paper/50 p-4 dark:border-night-line dark:bg-night/40"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="font-serif text-[17px] font-medium leading-snug">{b.title}</p>
+                            <p className="text-xs text-ink-soft dark:text-white/55">
+                              {b.author}
+                              {b.source === "books.gokgok.in" ? " · books.gokgok.in" : ""}
+                            </p>
+                          </div>
+                          <Badge variant={b.status === "finished" ? "success" : b.status === "reading" ? "accent" : "neutral"}>
+                            {b.status === "finished" ? "Finished" : b.status === "reading" ? "Reading" : "Queued"}
+                          </Badge>
                         </div>
-                        <Badge variant={b.status === "finished" ? "success" : b.status === "reading" ? "accent" : "neutral"}>
-                          {b.status === "finished" ? "Finished" : b.status === "reading" ? "Reading" : "Queued"}
-                        </Badge>
+                        <div className="mt-3 flex items-center gap-3">
+                          <ProgressBar value={pct} className="flex-1" />
+                          <span className="tnum text-xs text-ink-soft dark:text-white/55">{pct}%</span>
+                        </div>
                       </div>
-                      <div className="mt-3 flex items-center gap-3">
-                        <ProgressBar value={pct} className="flex-1" />
-                        <span className="tnum text-xs text-ink-soft dark:text-white/55">
-                          {b.currentPage}/{b.totalPages}p ({pct}%)
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </Card>
 
             <Card>
               <h2 className="text-base font-semibold">Recent Reading Sessions</h2>
-              <div className="mt-4 divide-y divide-line dark:divide-night-line">
-                {state.readingLogs.map((log) => (
-                  <div key={log.id} className="py-3 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold">{log.bookTitle}</p>
-                      <span className="tnum text-xs text-ink-faint dark:text-white/40">{log.date}</span>
-                    </div>
-                    <p className="tnum mt-0.5 text-xs text-ink-soft dark:text-white/60">
-                      {log.pages} pages · {log.minutes} min
-                    </p>
-                    {log.note && (
-                      <p className="mt-1.5 font-serif text-sm italic text-ink-soft dark:text-white/70">
-                        &ldquo;{log.note}&rdquo;
+              {state.readingLogs.length === 0 ? (
+                <p className="mt-4 text-sm text-ink-soft dark:text-white/55">
+                  No reading sessions logged yet.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-line dark:divide-night-line">
+                  {state.readingLogs.map((log) => (
+                    <div key={log.id} className="py-3 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold">{log.bookTitle}</p>
+                        <span className="tnum text-xs text-ink-faint dark:text-white/40">{log.date}</span>
+                      </div>
+                      <p className="tnum mt-0.5 text-xs text-ink-soft dark:text-white/60">
+                        {log.pages} pages · {log.minutes} min
                       </p>
-                    )}
-                  </div>
-                ))}
-              </div>
+                      {log.note && (
+                        <p className="mt-1.5 font-serif text-sm italic text-ink-soft dark:text-white/70">
+                          &ldquo;{log.note}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           </div>
         </div>
@@ -541,6 +574,7 @@ export function HobbiesPage() {
           </div>
         </form>
       </Dialog>
+      <ConnectBooksDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
     </div>
   );
 }

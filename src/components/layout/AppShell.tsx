@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Bell,
@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   HeartHandshake,
   Home,
+  Link2,
   Moon,
   Sun,
   Utensils,
@@ -13,6 +14,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/ui/Logo";
 import { useCadenceStore } from "@/lib/store";
+import { syncFromBooksGok } from "@/lib/booksSync";
+import { ConnectBooksDialog } from "@/components/ConnectBooksDialog";
 
 export function AppShell({
   theme,
@@ -23,6 +26,17 @@ export function AppShell({
 }) {
   const location = useLocation();
   const { state } = useCadenceStore();
+  const [connectOpen, setConnectOpen] = useState(false);
+
+  const booksConnected = Boolean(state.connections.books.token);
+
+  // Refresh live data from books.gokgok.in on app load if connected
+  useEffect(() => {
+    if (!state.connections.books.token) return;
+    syncFromBooksGok(state.connections.books.baseUrl, state.connections.books.token).catch(() => {
+      // ignore silent background sync errors
+    });
+  }, []);
 
   const unreadInbox =
     state.mails.filter((m) => m.unread && !m.archived).length +
@@ -79,6 +93,20 @@ export function AppShell({
 
           <div className="ml-auto flex items-center gap-2">
             <button
+              onClick={() => setConnectOpen(true)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition",
+                booksConnected
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-line bg-surface text-ink-soft hover:text-ink dark:border-night-line dark:bg-night-raised dark:text-white/70 dark:hover:text-white"
+              )}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{booksConnected ? "books.gokgok.in synced" : "Connect books.gokgok.in"}</span>
+              <span className="sm:hidden">{booksConnected ? "Synced" : "Connect"}</span>
+            </button>
+
+            <button
               onClick={onToggleTheme}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               title={theme === "dark" ? "Light mode" : "Dark mode"}
@@ -120,6 +148,8 @@ export function AppShell({
           ))}
         </div>
       </nav>
+
+      <ConnectBooksDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
     </div>
   );
 }

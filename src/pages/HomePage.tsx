@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -8,13 +8,16 @@ import {
   Droplets,
   HeartHandshake,
   Keyboard,
+  Link2,
   Mail,
+  Plus,
   Sparkles,
   Utensils,
 } from "lucide-react";
 import { useCadenceStore } from "@/lib/store";
 import { cn, DAYS_OF_WEEK, dayOfWeekIndex, todayKey } from "@/lib/utils";
 import { Badge, Button, Card, ProgressBar, ProgressRing, useToast } from "@/components/ui/primitives";
+import { ConnectBooksDialog } from "@/components/ConnectBooksDialog";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -24,8 +27,11 @@ function greeting(): string {
 export function HomePage() {
   const { state, update } = useCadenceStore();
   const toast = useToast();
+  const [connectOpen, setConnectOpen] = useState(false);
+
   const today = todayKey();
   const dayName = DAYS_OF_WEEK[dayOfWeekIndex()];
+  const booksConnected = Boolean(state.connections.books.token);
 
   // Routine stats
   const routineDone = state.routine.filter((r) => r.completedDates.includes(today)).length;
@@ -43,7 +49,7 @@ export function HomePage() {
     .reduce((acc, s) => acc + s.minutes, 0);
   const typingPct = Math.min(100, Math.round((typingMinutesToday / state.profile.dailyTypingGoalMin) * 100));
   const latestTyping = state.typingSessions[0];
-  const currentBook = state.books.find((b) => b.status === "reading");
+  const currentBook = state.books.find((b) => b.status === "reading") || state.books[0];
 
   // Meals & water
   const todayMeals = state.weeklyMeals[dayName];
@@ -90,13 +96,18 @@ export function HomePage() {
             {greeting()}, {state.profile.name}
           </h1>
           <p className="mt-1.5 text-[15px] text-ink-soft dark:text-white/55">
-            {routineDone === routineTotal && routineTotal > 0
-              ? "Every block of today's routine is complete. Rest well."
-              : `${routineDone} of ${routineTotal} routine habits done · ${unreadMails.length} unread mails · ${unreadNotifs.length} alerts`}
+            {routineTotal > 0
+              ? `${routineDone} of ${routineTotal} routine habits done · ${unreadMails.length} unread mails · ${unreadNotifs.length} alerts`
+              : "Your personal workspace — only your real synced and logged data appears here."}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {!booksConnected && (
+            <Button variant="secondary" size="sm" onClick={() => setConnectOpen(true)}>
+              <Link2 className="h-4 w-4" /> Connect books.gokgok.in
+            </Button>
+          )}
           <Link to="/hobbies">
             <Button variant="secondary" size="sm">
               <Keyboard className="h-4 w-4" /> Practice typing
@@ -126,41 +137,55 @@ export function HomePage() {
               </ProgressRing>
             </div>
 
-            <div className="mt-5 space-y-2">
-              {state.routine.slice(0, 5).map((item) => {
-                const done = item.completedDates.includes(today);
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => toggleRoutine(item.id)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition",
-                      done
-                        ? "border-line/60 bg-paper/70 text-ink-soft dark:border-night-line dark:bg-night/50 dark:text-white/45"
-                        : "border-line bg-surface hover:border-ink/25 dark:border-night-line dark:bg-night-raised dark:hover:border-white/20"
-                    )}
-                  >
-                    <span
+            {state.routine.length > 0 ? (
+              <div className="mt-5 space-y-2">
+                {state.routine.slice(0, 5).map((item) => {
+                  const done = item.completedDates.includes(today);
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => toggleRoutine(item.id)}
                       className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
+                        "flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition",
                         done
-                          ? "border-accent bg-accent text-white"
-                          : "border-line dark:border-night-line"
+                          ? "border-line/60 bg-paper/70 text-ink-soft dark:border-night-line dark:bg-night/50 dark:text-white/45"
+                          : "border-line bg-surface hover:border-ink/25 dark:border-night-line dark:bg-night-raised dark:hover:border-white/20"
                       )}
                     >
-                      {done && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-                    </span>
-                    <span className={cn("flex-1 text-sm font-medium", done && "line-through")}>{item.title}</span>
-                    <span className="tnum text-xs text-ink-faint dark:text-white/40">{item.time}</span>
-                  </button>
-                );
-              })}
-            </div>
+                      <span
+                        className={cn(
+                          "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
+                          done
+                            ? "border-accent bg-accent text-white"
+                            : "border-line dark:border-night-line"
+                        )}
+                      >
+                        {done && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                      </span>
+                      <span className={cn("flex-1 text-sm font-medium", done && "line-through")}>{item.title}</span>
+                      <span className="tnum text-xs text-ink-faint dark:text-white/40">{item.time}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-6 rounded-xl border border-dashed border-line px-4 py-8 text-center dark:border-night-line">
+                <p className="text-sm font-medium">No routine blocks yet</p>
+                <p className="mt-1 text-xs text-ink-soft dark:text-white/55">
+                  Add your real morning, afternoon, and evening habits.
+                </p>
+                <Link to="/routine" className="mt-4 inline-block">
+                  <Button size="sm" variant="secondary">
+                    <Plus className="h-3.5 w-3.5" /> Set up routine
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
 
           <div className="mt-5 flex items-center justify-between border-t border-line pt-4 dark:border-night-line">
             <span className="text-xs text-ink-soft dark:text-white/50">
-              Showing 5 of {routineTotal} blocks
+              {routineTotal > 0 ? `${routineDone} of ${routineTotal} completed` : "Ready when you are"}
             </span>
             <Link to="/routine" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline dark:text-sage">
               Full routine <ArrowRight className="h-3.5 w-3.5" />
@@ -191,10 +216,17 @@ export function HomePage() {
                 </span>
               </div>
               <ProgressBar value={readPct} className="mt-2.5" />
-              {currentBook && (
+              {currentBook ? (
                 <p className="mt-2.5 truncate text-xs text-ink-soft dark:text-white/55">
-                  Currently: <span className="font-medium text-ink dark:text-white/85">{currentBook.title}</span> (p.{" "}
-                  {currentBook.currentPage}/{currentBook.totalPages})
+                  Currently: <span className="font-medium text-ink dark:text-white/85">{currentBook.title}</span> (
+                  {currentBook.progressPercent !== undefined
+                    ? `${currentBook.progressPercent}%`
+                    : `p. ${currentBook.currentPage}/${currentBook.totalPages}`}
+                  )
+                </p>
+              ) : (
+                <p className="mt-2.5 text-xs text-ink-soft dark:text-white/55">
+                  {booksConnected ? "No books found in books.gokgok.in yet." : "Connect books.gokgok.in or add a book."}
                 </p>
               )}
             </div>
@@ -210,10 +242,14 @@ export function HomePage() {
                 </span>
               </div>
               <ProgressBar value={typingPct} className="mt-2.5" />
-              {latestTyping && (
+              {latestTyping ? (
                 <p className="mt-2.5 text-xs text-ink-soft dark:text-white/55">
                   Latest: <span className="tnum font-semibold text-ink dark:text-white/85">{latestTyping.wpm} WPM</span> ·{" "}
                   <span className="tnum">{latestTyping.accuracy}%</span> accuracy
+                </p>
+              ) : (
+                <p className="mt-2.5 text-xs text-ink-soft dark:text-white/55">
+                  No typing sessions logged today yet.
                 </p>
               )}
             </div>
@@ -229,7 +265,6 @@ export function HomePage() {
 
       {/* Middle Row: What to Eat Today + Mental Health */}
       <section className="grid gap-4 md:grid-cols-2">
-        {/* Today's Meals */}
         <Card className="flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
@@ -244,7 +279,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            {todayMeals && (
+            {todayMeals ? (
               <dl className="mt-4 space-y-2.5 text-sm">
                 <div className="flex gap-3">
                   <dt className="w-20 shrink-0 text-xs font-medium text-ink-soft dark:text-white/50">Breakfast</dt>
@@ -263,6 +298,14 @@ export function HomePage() {
                   <dd className="text-ink dark:text-white/90">{todayMeals.dinner}</dd>
                 </div>
               </dl>
+            ) : (
+              <p className="mt-4 text-sm text-ink-soft dark:text-white/60">
+                No meals planned for {dayName} yet.{" "}
+                <Link to="/meals" className="text-accent underline dark:text-sage">
+                  Add your {dayName} menu
+                </Link>
+                .
+              </p>
             )}
           </div>
 
@@ -280,7 +323,6 @@ export function HomePage() {
           </div>
         </Card>
 
-        {/* Mental Health */}
         <Card className="flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
@@ -355,7 +397,7 @@ export function HomePage() {
               </Link>
             ))}
             {unreadMails.length === 0 && (
-              <p className="py-4 text-sm text-ink-soft dark:text-white/55">Inbox zero — all mails reviewed.</p>
+              <p className="py-4 text-sm text-ink-soft dark:text-white/55">No unread mails.</p>
             )}
           </div>
         </Card>
@@ -383,11 +425,13 @@ export function HomePage() {
               </Link>
             ))}
             {unreadNotifs.length === 0 && (
-              <p className="py-4 text-sm text-ink-soft dark:text-white/55">All caught up on notifications.</p>
+              <p className="py-4 text-sm text-ink-soft dark:text-white/55">No unread notifications.</p>
             )}
           </div>
         </Card>
       </section>
+
+      <ConnectBooksDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
     </div>
   );
 }

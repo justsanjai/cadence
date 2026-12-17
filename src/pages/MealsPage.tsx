@@ -22,7 +22,9 @@ export function MealsPage() {
 
   const [selectedDay, setSelectedDay] = useState<string>(todayName);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<DayMeals>(state.weeklyMeals[todayName]);
+  const [draft, setDraft] = useState<DayMeals>(
+    state.weeklyMeals[todayName] || { breakfast: "", lunch: "", snack: "", dinner: "", notes: "" }
+  );
 
   const water = state.waterByDate[today] || 0;
   const waterGoal = state.profile.dailyWaterGoalGlasses;
@@ -39,7 +41,9 @@ export function MealsPage() {
   };
 
   const openEditor = () => {
-    setDraft(state.weeklyMeals[selectedDay]);
+    setDraft(
+      state.weeklyMeals[selectedDay] || { breakfast: "", lunch: "", snack: "", dinner: "", notes: "" }
+    );
     setEditing(true);
   };
 
@@ -133,7 +137,7 @@ export function MealsPage() {
       </div>
 
       {/* Selected Day Meals */}
-      {meal && (
+      {meal ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {[
             { label: "Breakfast", time: "08:00", value: meal.breakfast },
@@ -152,6 +156,16 @@ export function MealsPage() {
             </Card>
           ))}
         </div>
+      ) : (
+        <Card className="text-center py-10">
+          <p className="text-sm font-medium">No meal plan saved for {selectedDay} yet</p>
+          <p className="mt-1 text-xs text-ink-soft dark:text-white/55">
+            Add your real breakfast, lunch, snack, and dinner plan for {selectedDay}.
+          </p>
+          <Button size="sm" onClick={openEditor} className="mt-4">
+            <Edit3 className="h-3.5 w-3.5" /> Plan {selectedDay}&apos;s meals
+          </Button>
+        </Card>
       )}
 
       {meal?.notes && (
