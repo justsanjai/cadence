@@ -1,0 +1,47 @@
+import { getMongoDb } from "./_mongo";
+
+export default async function handler(req: any, res: any) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Cache-Control", "no-store");
+
+  if (req.method === "OPTIONS") return res.status(200).end();
+
+  const db = await getMongoDb();
+  if (!db) {
+    return res.status(503).json({ error: "MONGODB_URI environment variable is not configured" });
+  }
+
+  const key = String(req.query?.key || "default").trim().toLowerCase().slice(0, 120) || "default";
+  const states = db.collection("cadence_states");
+
+  try {
+    if (req.method === "GET") {
+      const doc = await states.findOne({ key }, { projection: { _id: 0 } });
+      return res.status(200).json({
+        state: doc?.state || null,
+        updatedAt: doc?.updatedAt || null,
+      });
+    }
+
+    if (req.method === "PUT") {
+      const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+      if (!body.state || typeof body.state !== "object") {
+        return res.status(400).json({ error: "Missing state payload" });
+      }
+      const now = new Date().toISOString();
+      await states.updateOne(
+        { key },
+        { $set: { key, state: body.state, updatedAt: now } },
+        { upsert: true }
+      );
+      return res.status(200).json({ ok: true, updatedAt: now });
+    }
+
+    return res.status(405).json({ error: "Method not allowed" });
+  } catch (err: any) {
+    console.error("Cadence /api/state error:", err);
+    return res.status(500).json({ error: err?.message || "Database error" });
+  }
+}

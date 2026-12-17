@@ -108,6 +108,8 @@ export interface CadenceState {
   notifications: AppNotification[];
 }
 
+export type DbSyncStatus = "loading" | "saved" | "saving" | "local-only";
+
 const STORAGE_KEY = "cadence_os_v2";
 
 function buildInitialState(): CadenceState {
@@ -139,44 +141,104 @@ function buildInitialState(): CadenceState {
   };
 }
 
-function loadState(): CadenceState {
+function normalizeState(parsed: Partial<CadenceState>): CadenceState {
+  const fallback = buildInitialState();
+  return {
+    profile: { ...fallback.profile, ...(parsed.profile || {}) },
+    connections: {
+      books: { ...fallback.connections.books, ...(parsed.connections?.books || {}) },
+    },
+    routine: Array.isArray(parsed.routine) ? parsed.routine : [],
+    books: Array.isArray(parsed.books) ? parsed.books : [],
+    readingLogs: Array.isArray(parsed.readingLogs) ? parsed.readingLogs : [],
+    typingSessions: Array.isArray(parsed.typingSessions) ? parsed.typingSessions : [],
+    weeklyMeals: parsed.weeklyMeals || {},
+    waterByDate: parsed.waterByDate || {},
+    moodEntries: Array.isArray(parsed.moodEntries) ? parsed.moodEntries : [],
+    mails: Array.isArray(parsed.mails) ? parsed.mails : [],
+    notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+  };
+}
+
+function loadLocalState(): CadenceState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return buildInitialState();
-    const parsed = JSON.parse(raw) as Partial<CadenceState>;
-    const fallback = buildInitialState();
-    return {
-      profile: { ...fallback.profile, ...(parsed.profile || {}) },
-      connections: {
-        books: { ...fallback.connections.books, ...(parsed.connections?.books || {}) },
-      },
-      routine: Array.isArray(parsed.routine) ? parsed.routine : [],
-      books: Array.isArray(parsed.books) ? parsed.books : [],
-      readingLogs: Array.isArray(parsed.readingLogs) ? parsed.readingLogs : [],
-      typingSessions: Array.isArray(parsed.typingSessions) ? parsed.typingSessions : [],
-      weeklyMeals: parsed.weeklyMeals || {},
-      waterByDate: parsed.waterByDate || {},
-      moodEntries: Array.isArray(parsed.moodEntries) ? parsed.moodEntries : [],
-      mails: Array.isArray(parsed.mails) ? parsed.mails : [],
-      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
-    };
+    return normalizeState(JSON.parse(raw) as Partial<CadenceState>);
   } catch {
     return buildInitialState();
   }
 }
 
 type Listener = () => void;
-let memoryState: CadenceState = loadState();
+let memoryState: CadenceState = loadLocalState();
+let dbStatus: DbSyncStatus = "loading";
+let saveTimer: number | undefined;
+let initializedRemote = false;
 const listeners = new Set<Listener>();
 
-function emit(next: CadenceState) {
+function notify() {
+  listeners.forEach((fn) => fn());
+}
+
+function stateKeyFor(st: CadenceState): string {
+  return st.connections.books.email?.trim().toLowerCase() || "default";
+}
+
+async function persistToMongo(next: CadenceState) {
+  dbStatus = "saving";
+  notify();
+  try {
+    const key = encodeURIComponent(stateKeyFor(next));
+    const res = await fetch(`/api/state?key=${key}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: next }),
+    });
+    dbStatus = res.ok ? "saved" : "local-only";
+  } catch {
+    dbStatus = "local-only";
+  }
+  notify();
+}
+
+function emit(next: CadenceState, skipRemote = false) {
   memoryState = next;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // ignore storage quota errors
   }
-  listeners.forEach((fn) => fn());
+  notify();
+
+  if (!skipRemote) {
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      persistToMongo(memoryState);
+    }, 450);
+  }
+}
+
+export async function hydrateFromMongo() {
+  if (initializedRemote) return;
+  initializedRemote = true;
+  try {
+    const key = encodeURIComponent(stateKeyFor(memoryState));
+    const res = await fetch(`/api/state?key=${key}`);
+    if (!res.ok) {
+      dbStatus = "local-only";
+      notify();
+      return;
+    }
+    const data = await res.json();
+    if (data?.state) {
+      emit(normalizeState(data.state), true);
+    }
+    dbStatus = "saved";
+  } catch {
+    dbStatus = "local-only";
+  }
+  notify();
 }
 
 export function getCadenceState(): CadenceState {
@@ -189,10 +251,15 @@ export function updateCadenceState(updater: (prev: CadenceState) => CadenceState
 
 export function useCadenceStore() {
   const [state, setState] = useState<CadenceState>(memoryState);
+  const [syncStatus, setSyncStatus] = useState<DbSyncStatus>(dbStatus);
 
   useEffect(() => {
-    const listener = () => setState(memoryState);
+    const listener = () => {
+      setState(memoryState);
+      setSyncStatus(dbStatus);
+    };
     listeners.add(listener);
+    hydrateFromMongo();
     return () => {
       listeners.delete(listener);
     };
@@ -202,5 +269,5 @@ export function useCadenceStore() {
     emit(updater(memoryState));
   };
 
-  return { state, update };
+  return { state, update, syncStatus };
 }
