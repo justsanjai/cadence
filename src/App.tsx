@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AppShell } from "@/components/layout/AppShell";
 import { ToastProvider } from "@/components/ui/primitives";
-import { HomePage } from "@/pages/HomePage";
-import { HobbiesPage } from "@/pages/HobbiesPage";
-import { RoutinePage } from "@/pages/RoutinePage";
-import { MealsPage } from "@/pages/MealsPage";
-import { WellnessPage } from "@/pages/WellnessPage";
-import { InboxPage } from "@/pages/InboxPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { CadenceSession, getSavedSession, saveSession, verifyOwnerSession } from "@/lib/auth";
+
+const AppShell = lazy(() => import("@/components/layout/AppShell").then((m) => ({ default: m.AppShell })));
+const HomePage = lazy(() => import("@/pages/HomePage").then((m) => ({ default: m.HomePage })));
+const HobbiesPage = lazy(() => import("@/pages/HobbiesPage").then((m) => ({ default: m.HobbiesPage })));
+const RoutinePage = lazy(() => import("@/pages/RoutinePage").then((m) => ({ default: m.RoutinePage })));
+const MealsPage = lazy(() => import("@/pages/MealsPage").then((m) => ({ default: m.MealsPage })));
+const WellnessPage = lazy(() => import("@/pages/WellnessPage").then((m) => ({ default: m.WellnessPage })));
+const InboxPage = lazy(() => import("@/pages/InboxPage").then((m) => ({ default: m.InboxPage })));
 
 export function App() {
   const [session, setSession] = useState<CadenceSession | null>(() => getSavedSession());
@@ -55,17 +56,19 @@ export function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
-        <Routes>
-          <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} onLogout={handleLogout} />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/hobbies" element={<HobbiesPage />} />
-            <Route path="/routine" element={<RoutinePage />} />
-            <Route path="/meals" element={<MealsPage />} />
-            <Route path="/wellness" element={<WellnessPage />} />
-            <Route path="/inbox" element={<InboxPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+        <Suspense fallback={<div className="min-h-[100dvh] bg-paper dark:bg-night" />}>
+          <Routes>
+            <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} onLogout={handleLogout} />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/hobbies" element={<HobbiesPage />} />
+              <Route path="/routine" element={<RoutinePage />} />
+              <Route path="/meals" element={<MealsPage />} />
+              <Route path="/wellness" element={<WellnessPage />} />
+              <Route path="/inbox" element={<InboxPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </ToastProvider>
   );

@@ -57,7 +57,7 @@ export function LoginPage({ onSuccess }: { onSuccess: (session: CadenceSession) 
         <Card>
           <h1 className="text-lg font-semibold tracking-[-0.015em]">Sign in</h1>
           <p className="mt-1 text-xs text-ink-soft dark:text-white/55">
-            Restricted to the owner account (`books.gokgok.in`).
+            Authorized owner access only.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
