@@ -8,8 +8,11 @@ import { RoutinePage } from "@/pages/RoutinePage";
 import { MealsPage } from "@/pages/MealsPage";
 import { WellnessPage } from "@/pages/WellnessPage";
 import { InboxPage } from "@/pages/InboxPage";
+import { LoginPage } from "@/pages/LoginPage";
+import { CadenceSession, getSavedSession, saveSession, verifyOwnerSession } from "@/lib/auth";
 
 export function App() {
+  const [session, setSession] = useState<CadenceSession | null>(() => getSavedSession());
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try {
       return localStorage.getItem("cadence_theme") === "dark" ? "dark" : "light";
@@ -27,13 +30,33 @@ export function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    if (!session) return;
+    verifyOwnerSession(session).then((verified) => {
+      if (!verified) setSession(null);
+    });
+  }, []);
+
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+
+  const handleLogout = () => {
+    saveSession(null);
+    setSession(null);
+  };
+
+  if (!session) {
+    return (
+      <ToastProvider>
+        <LoginPage onSuccess={(s) => setSession(s)} />
+      </ToastProvider>
+    );
+  }
 
   return (
     <ToastProvider>
       <BrowserRouter>
         <Routes>
-          <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} />}>
+          <Route element={<AppShell theme={theme} onToggleTheme={toggleTheme} onLogout={handleLogout} />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/hobbies" element={<HobbiesPage />} />
             <Route path="/routine" element={<RoutinePage />} />

@@ -7,6 +7,7 @@ import {
   HeartHandshake,
   Home,
   Link2,
+  LogOut,
   Moon,
   Sun,
   Utensils,
@@ -20,9 +21,11 @@ import { ConnectBooksDialog } from "@/components/ConnectBooksDialog";
 export function AppShell({
   theme,
   onToggleTheme,
+  onLogout,
 }: {
   theme: "light" | "dark";
   onToggleTheme: () => void;
+  onLogout: () => void;
 }) {
   const location = useLocation();
   const { state } = useCadenceStore();
@@ -113,6 +116,14 @@ export function AppShell({
               className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-soft transition hover:bg-black/[0.05] hover:text-ink dark:text-white/55 dark:hover:bg-white/[0.07] dark:hover:text-white"
             >
               {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            </button>
+            <button
+              onClick={onLogout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-soft transition hover:bg-black/[0.05] hover:text-ink dark:text-white/55 dark:hover:bg-white/[0.07] dark:hover:text-white"
+            >
+              <LogOut className="h-[17px] w-[17px]" />
             </button>
           </div>
         </div>

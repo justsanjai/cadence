@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getSavedSession } from "@/lib/auth";
 
 /* ------------------------------------------------------------------ types */
 export type RoutinePeriod = "morning" | "afternoon" | "evening";
@@ -186,13 +187,21 @@ function stateKeyFor(st: CadenceState): string {
 }
 
 async function persistToMongo(next: CadenceState) {
+  const session = getSavedSession();
+  if (!session?.token) {
+    dbStatus = "local-only";
+    notify();
+    return;
+  }
   dbStatus = "saving";
   notify();
   try {
-    const key = encodeURIComponent(stateKeyFor(next));
-    const res = await fetch(`/api/state?key=${key}`, {
+    const res = await fetch("/api/state", {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.token}`,
+      },
       body: JSON.stringify({ state: next }),
     });
     dbStatus = res.ok ? "saved" : "local-only";
@@ -221,10 +230,17 @@ function emit(next: CadenceState, skipRemote = false) {
 
 export async function hydrateFromMongo() {
   if (initializedRemote) return;
+  const session = getSavedSession();
+  if (!session?.token) {
+    dbStatus = "local-only";
+    notify();
+    return;
+  }
   initializedRemote = true;
   try {
-    const key = encodeURIComponent(stateKeyFor(memoryState));
-    const res = await fetch(`/api/state?key=${key}`);
+    const res = await fetch("/api/state", {
+      headers: { Authorization: `Bearer ${session.token}` },
+    });
     if (!res.ok) {
       dbStatus = "local-only";
       notify();

@@ -8,8 +8,10 @@ declare global {
 const DB_NAME = process.env.MONGODB_DB || "cadence";
 
 async function getMongoDb(): Promise<Db | null> {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) return null;
+  const uri = (process.env.MONGODB_URI || "").trim();
+  if (!uri || (!uri.startsWith("mongodb://") && !uri.startsWith("mongodb+srv://"))) {
+    return null;
+  }
 
   if (!global._cadenceMongoClientPromise) {
     const client = new MongoClient(uri);
@@ -17,6 +19,22 @@ async function getMongoDb(): Promise<Db | null> {
   }
   const connected = await global._cadenceMongoClientPromise;
   return connected.db(DB_NAME);
+}
+
+async function verifyOwnerToken(token: string): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const res = await fetch("https://books.gokgok.in/api/auth", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const role = String(data?.user?.role || data?.session?.role || "");
+    if (role !== "super_admin") return null;
+    return String(data?.user?.email || "owner").toLowerCase();
+  } catch {
+    return null;
+  }
 }
 
 export default async function handler(req: any, res: any) {
@@ -27,17 +45,23 @@ export default async function handler(req: any, res: any) {
 
   if (req.method === "OPTIONS") return res.status(200).end();
 
+  const auth = String(req.headers.authorization || "");
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  const ownerEmail = await verifyOwnerToken(token);
+  if (!ownerEmail) {
+    return res.status(401).json({ error: "Owner authentication required" });
+  }
+
   const db = await getMongoDb();
   if (!db) {
     return res.status(503).json({ error: "MONGODB_URI environment variable is not configured" });
   }
 
-  const key = String(req.query?.key || "default").trim().toLowerCase().slice(0, 120) || "default";
   const states = db.collection("cadence_states");
 
   try {
     if (req.method === "GET") {
-      const doc = await states.findOne({ key }, { projection: { _id: 0 } });
+      const doc = await states.findOne({ key: ownerEmail }, { projection: { _id: 0 } });
       return res.status(200).json({
         state: doc?.state || null,
         updatedAt: doc?.updatedAt || null,
@@ -51,8 +75,8 @@ export default async function handler(req: any, res: any) {
       }
       const now = new Date().toISOString();
       await states.updateOne(
-        { key },
-        { $set: { key, state: body.state, updatedAt: now } },
+        { key: ownerEmail },
+        { $set: { key: ownerEmail, state: body.state, updatedAt: now } },
         { upsert: true }
       );
       return res.status(200).json({ ok: true, updatedAt: now });
