@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-canvas: #f7f6f3;
+    --bg-surface: #ffffff;
+    --bg-cream: #efede8;
+    --text-primary: #111111;
+    --text-secondary: #6b6a66;
+    --border-subtle: #e6e3dd;
+    --accent-navy: #1f3a5f;
+  }
+
+  .dark {
+    --bg-canvas: #0e0f10;
+    --bg-surface: #17181a;
+    --bg-cream: #17181a;
+    --text-primary: #edebe6;
+    --text-secondary: #9c9a94;
+    --border-subtle: #26282b;
+    --accent-navy: #8fa9cc;
+  }
+
+  body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+}
+
+::selection {
+  background: rgba(31, 58, 95, 0.18);
+}
+
+:focus-visible {
+  outline: 2px solid #1f3a5f;
+  outline-offset: 3px;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-gutter: stable;
+}
+
+.scroll-lock {
+  overflow: hidden;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.stagger > * {
+  animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
